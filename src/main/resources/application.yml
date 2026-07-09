@@ -1,0 +1,34 @@
+server:
+  port: ${SERVER_PORT:8001}
+
+spring:
+  application:
+    name: contracts-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/payouts_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:password}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      # ведёт себя как GORM AutoMigrate — создаёт/дополняет таблицы
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+  jackson:
+    # camelCase поля Java -> snake_case JSON, как в Go json-тегах
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+
+app:
+  auth-service-url: ${AUTH_SERVICE_URL:http://localhost:8000}
+  cors:
+    allowed-origins: "http://localhost:5173,http://localhost:4173,http://localhost:3000"
+
+logging:
+  level:
+    kz.payouts.contracts: INFO
