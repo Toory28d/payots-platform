@@ -1,0 +1,25 @@
+server:
+  port: ${SERVER_PORT:8004}
+
+spring:
+  application:
+    name: payman-service
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+
+auth:
+  service:
+    url: ${AUTH_SERVICE_URL:http://auth-service:8000}
