@@ -1,0 +1,223 @@
+version: "3.9"
+
+# payouts-platform/
+# ├── docker-compose.yml
+# ├── auth-service-java/          :8000
+# ├── contracts-service-java/     :8001
+# ├── tasks-service/               :8002
+# ├── submission-service/          :8003
+# └── payman-service-java/         :8004
+
+services:
+
+  # ── Auth DB ──────────────────────────────────────────────────────────────────
+  auth-db:
+    image: postgres:15-alpine
+    container_name: auth_postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: auth_admin
+      POSTGRES_PASSWORD: super_secret_password
+      POSTGRES_DB: auth_db
+    ports:
+      - "5435:5432"
+    volumes:
+      - auth_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_admin -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks: [payouts-net]
+
+  # ── Auth Service (Spring Boot / Java) ─────────────────────────────────────────
+  auth-service:
+    build: ./auth-service-java
+    container_name: auth_service
+    restart: always
+    environment:
+      DB_URL: jdbc:postgresql://auth-db:5432/auth_db
+      DB_USERNAME: auth_admin
+      DB_PASSWORD: super_secret_password
+      SECRET_KEY: change-me-to-a-long-random-string # генерация: openssl rand -hex 32
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: "30"
+      REFRESH_TOKEN_EXPIRE_DAYS: "7"
+      SERVER_PORT: "8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    networks: [payouts-net]
+
+  # ── Contracts DB ──────────────────────────────────────────────────────────────
+  contracts-db:
+    image: postgres:15-alpine
+    container_name: contracts_postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: payouts_db
+    ports:
+      - "5436:5432"
+    volumes:
+      - contracts_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payouts_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks: [payouts-net]
+
+  # ── Contracts Service (Spring Boot / Java) ────────────────────────────────────
+  contracts-service:
+    build: ./contracts-service-java
+    container_name: contracts_service
+    restart: always
+    environment:
+      DB_URL: jdbc:postgresql://contracts-db:5432/payouts_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: password
+      SERVER_PORT: "8001"
+      AUTH_SERVICE_URL: http://auth-service:8000
+    ports:
+      - "8001:8001"
+    depends_on:
+      contracts-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks: [payouts-net]
+
+  # ── Tasks DB ──────────────────────────────────────────────────────────────────
+  tasks-db:
+    image: postgres:15-alpine
+    container_name: tasks_postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: tasks_admin
+      POSTGRES_PASSWORD: tasks_password
+      POSTGRES_DB: tasks_db
+    ports:
+      - "5437:5432"
+    volumes:
+      - tasks_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tasks_admin -d tasks_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks: [payouts-net]
+
+  # ── Tasks Service (Spring Boot / Java) ────────────────────────────────────────
+  tasks-service:
+    build: ./tasks-service-java
+    container_name: tasks_service
+    restart: always
+    environment:
+      DB_URL: jdbc:postgresql://tasks-db:5432/tasks_db
+      DB_USERNAME: tasks_admin
+      DB_PASSWORD: tasks_password
+      SERVER_PORT: "8002"
+      AUTH_SERVICE_URL: http://auth-service:8000
+    ports:
+      - "8002:8002"
+    depends_on:
+      tasks-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks: [payouts-net]
+
+  # ── Submission DB ─────────────────────────────────────────────────────────────
+  submission-db:
+    image: postgres:15-alpine
+    container_name: submission_postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: sub_admin
+      POSTGRES_PASSWORD: sub_password
+      POSTGRES_DB: submission_db
+    ports:
+      - "5438:5432"
+    volumes:
+      - submission_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sub_admin -d submission_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks: [payouts-net]
+
+  # ── Submission Service (Spring Boot / Java) ───────────────────────────────────
+  submission-service:
+    build: ./submission-service-java
+    container_name: submission_service
+    restart: always
+    environment:
+      DB_URL: jdbc:postgresql://submission-db:5432/submission_db
+      DB_USERNAME: sub_admin
+      DB_PASSWORD: sub_password
+      SERVER_PORT: "8003"
+      AUTH_SERVICE_URL: http://auth-service:8000
+    ports:
+      - "8003:8003"
+    depends_on:
+      submission-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks: [payouts-net]
+
+  # ── Payman DB ─────────────────────────────────────────────────────────────────
+  payman-db:
+    image: postgres:15-alpine
+    container_name: payman_postgres_db
+    restart: always
+    environment:
+      POSTGRES_USER: payman_admin
+      POSTGRES_PASSWORD: payman_password
+      POSTGRES_DB: payman_db
+    ports:
+      - "5439:5432"
+    volumes:
+      - payman_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payman_admin -d payman_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks: [payouts-net]
+
+  # ── Payman Service (Spring Boot / Java) ───────────────────────────────────────
+  payman-service:
+    build: ./payman-service-java
+    container_name: payman_service
+    restart: always
+    environment:
+      DB_URL: jdbc:postgresql://payman-db:5432/payman_db
+      DB_USERNAME: payman_admin
+      DB_PASSWORD: payman_password
+      SERVER_PORT: "8004"
+      AUTH_SERVICE_URL: http://auth-service:8000
+    ports:
+      - "8004:8004"
+    depends_on:
+      payman-db:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    networks: [payouts-net]
+
+networks:
+  payouts-net:
+    driver: bridge
+
+volumes:
+  auth_pgdata:
+  contracts_pgdata:
+  tasks_pgdata:
+  submission_pgdata:
+  payman_pgdata:
