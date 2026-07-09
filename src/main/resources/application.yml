@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: auth-service
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/auth_db}
+    username: ${DB_USERNAME:auth_admin}
+    password: ${DB_PASSWORD:super_secret_password}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      # ddl-auto=update воспроизводит поведение оригинала (Base.metadata.create_all при старте).
+      # Для настоящего прода лучше перейти на Flyway/Liquibase миграции.
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+
+server:
+  port: ${SERVER_PORT:8000}
+
+security:
+  jwt:
+    # Генерация: openssl rand -hex 32
+    secret-key: ${SECRET_KEY:change-me-to-a-long-random-string}
+    algorithm: ${ALGORITHM:HS256}
+    access-token-expire-minutes: ${ACCESS_TOKEN_EXPIRE_MINUTES:30}
+    refresh-token-expire-days: ${REFRESH_TOKEN_EXPIRE_DAYS:7}
+
+logging:
+  level:
+    com.payouts.auth: INFO
